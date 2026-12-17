@@ -51,6 +51,7 @@ TAKE_PROFIT = 99            # percent; the trailing stop normally leaves first
 TRAIL_ARM = 10              # percent gain that arms the trailing stop
 TRAIL_GIVE_BACK = 8         # percent given back from the peak gain to leave
 STOP_LOSS = -12             # percent
+FLOW_WINDOW = 6             # trades looked at to spot the buying flow turning
 MAX_HOLD_SLOTS = 1200
 STALL_SLOTS = 300
 COOLDOWN_SLOTS = 150        # after a round trip on the same coin
@@ -201,6 +202,16 @@ def _exits(state, batch, selling):
             leave = True
         elif slot - coin.entry_slot >= MAX_HOLD_SLOTS:
             leave = True
+        elif gain > 0 and len(coin.history) >= FLOW_WINDOW:
+            # the flow that justified the entry has turned: while the position is still green
+            # it pays to leave now rather than wait for the stop to take the gain back
+            recent = coin.history[-FLOW_WINDOW:]
+            buys = 0
+            for trade in recent:
+                if trade[1]:
+                    buys += 1
+            if buys * 2 < FLOW_WINDOW:
+                leave = True
         if not leave:
             continue
         orders.append(
